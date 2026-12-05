@@ -160,6 +160,31 @@
       background: var(--danger);
     }
 
+    .sync-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 8px 1px 6px;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.68rem;
+      font-weight: 600;
+      line-height: 1.5;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .sync-chip:active {
+      transform: scale(0.96);
+    }
+
+    .sync-chip.is-refreshing #syncTimeLabel {
+      opacity: 0.45;
+    }
+
     .topbar-controls {
       display: flex;
       align-items: center;
@@ -1354,7 +1379,10 @@
         </div>
         <div class="brand-title-wrap">
           <h1 class="brand-title">ก๊วนตีแบด</h1>
-          <span id="firebaseSyncDot" class="sync-dot" title="สถานะการซิงก์ข้อมูลเรียลไทม์"></span>
+          <button type="button" id="syncRefreshBtn" class="sync-chip" title="แตะเพื่อดึงข้อมูลล่าสุด">
+            <span id="firebaseSyncDot" class="sync-dot"></span>
+            <span id="syncTimeLabel">--:--</span>
+          </button>
         </div>
       </div>
 
@@ -1881,6 +1909,7 @@
       let expenseSyncTimer = null;
       let manualShareTimers = {};
       let connectionSeq = 0;
+      let lastRemoteAt = 0; // เวลาที่ดึงข้อมูลล่าสุดจากฐานข้อมูลสำเร็จ (ใช้เช็คว่าข้อมูลยังสดไหม)
 
       function loadState() {
         try {
@@ -2130,6 +2159,7 @@
         }
         state.syncMode = 'connected';
         state.syncError = '';
+        lastRemoteAt = Date.now();
         saveState();
         render();
         if (!createEventModal.hidden) {
@@ -2203,6 +2233,17 @@
             state.syncError = formatFirebaseError(err);
             render();
           });
+      }
+
+      // ดึงข้อมูลล่าสุดจากฐานข้อมูลทันที (ใช้ทั้งตอนแตะปุ่ม, ตอนกลับเข้าแอป, และ watchdog)
+      function refreshFromRemote(showSpinner) {
+        if (showSpinner && syncRefreshBtn) {
+          syncRefreshBtn.classList.add('is-refreshing');
+        }
+        const finish = function () {
+          if (syncRefreshBtn) syncRefreshBtn.classList.remove('is-refreshing');
+        };
+        fetchLatestRoot(connectionSeq).then(finish, finish);
       }
 
       // Formatting Helpers
@@ -2398,6 +2439,8 @@
       const rolePlayerBtn = document.getElementById('rolePlayerBtn');
       const roleAdminBtn = document.getElementById('roleAdminBtn');
       const firebaseSyncDot = document.getElementById('firebaseSyncDot');
+      const syncRefreshBtn = document.getElementById('syncRefreshBtn');
+      const syncTimeLabel = document.getElementById('syncTimeLabel');
       const firebaseErrorBanner = document.getElementById('firebaseErrorBanner');
       const firebaseErrorText = document.getElementById('firebaseErrorText');
 
@@ -2691,6 +2734,11 @@
 
       function renderSyncIndicator() {
         firebaseSyncDot.className = 'sync-dot';
+        if (syncTimeLabel) {
+          syncTimeLabel.textContent = lastRemoteAt
+            ? new Date(lastRemoteAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+            : '--:--';
+        }
         if (state.syncMode === 'connected') {
           firebaseSyncDot.classList.add('connected');
           firebaseSyncDot.title = 'ซิงก์ข้อมูลเรียลไทม์แล้ว';
@@ -3990,6 +4038,31 @@
       expenseForm.addEventListener('submit', (e) => e.preventDefault());
 
       // Initialize App
+      // ความสดของข้อมูลบนมือถือ: iOS/Safari มักตัด SSE ตอนพักแอป ทำให้ชื่อที่ลบไปแล้วยังค้าง
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') refreshFromRemote(false);
+      });
+      window.addEventListener('pageshow', function () {
+        refreshFromRemote(false);
+      });
+      window.addEventListener('online', function () {
+        refreshFromRemote(false);
+      });
+      window.addEventListener('focus', function () {
+        refreshFromRemote(false);
+      });
+      if (syncRefreshBtn) {
+        syncRefreshBtn.addEventListener('click', function () {
+          refreshFromRemote(true);
+        });
+      }
+      // Watchdog: ถ้าไม่มีข้อมูลใหม่เข้ามาเกิน 20 วินาที ให้ดึงซ้ำเอง (กัน SSE ค้างแบบเงียบ ๆ)
+      setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        if (state.syncMode !== 'connected') return;
+        if (Date.now() - lastRemoteAt > 20000) refreshFromRemote(false);
+      }, 10000);
+
       loadState();
       // เครื่องนี้เคยใส่รหัสแอดมินถูกแล้วหรือเปล่า? ถ้าเคย เข้าโหมดแอดมินให้เลย
       restoreRememberedAdmin();
