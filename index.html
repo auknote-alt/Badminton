@@ -1988,12 +1988,14 @@
 
       function normalizePlayersList(rawPlayers) {
         if (!rawPlayers) return [];
+        // สำคัญ: id ต้องตรงกับ "คีย์ที่เก็บจริง" ใน Firebase เสมอ (index สำหรับ array / key สำหรับ object)
+        // ไม่งั้นปุ่มลบ/แก้ยอดจะยิงไปผิด path (เช่น pl_1) แล้วข้อมูลไม่ถูกลบจริง พอรีเฟรชชื่อก็กลับมา
         const entries = Array.isArray(rawPlayers)
-          ? rawPlayers.map((p, idx) => (p ? Object.assign({}, p, { id: p.id || 'pl_' + idx }) : null))
+          ? rawPlayers.map((p, idx) => (p ? Object.assign({}, p, { id: String(idx) }) : null))
           : Object.keys(rawPlayers).map((key) => {
               const p = rawPlayers[key];
               if (!p || typeof p !== 'object') return null;
-              return Object.assign({}, p, { id: p.id || key });
+              return Object.assign({}, p, { id: String(key) });
             });
 
         return entries
@@ -2044,7 +2046,7 @@
               .map((key) => {
                 const item = rawVal[key];
                 if (!item || typeof item !== 'object') return null;
-                return Object.assign({}, item, { id: item.id || key });
+                return Object.assign({}, item, { id: String(key) });
               })
               .filter(Boolean);
 
