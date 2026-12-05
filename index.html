@@ -1566,6 +1566,9 @@
                 <span>ค่าลูกแบด</span>
                 <span id="displayShuttleCost">฿0.00</span>
               </div>
+              <div id="displayShuttleDetailRow" style="display: flex; justify-content: flex-end; font-size: 0.7rem; color: #64748b; margin-top: -4px; margin-bottom: 2px;" hidden>
+                <span id="displayShuttleDetailText"></span>
+              </div>
               <div class="summary-row">
                 <span>จำนวนคนหารทั้งหมด</span>
                 <span id="displayPlayerCount">0 คน</span>
@@ -1792,6 +1795,9 @@
       <div style="display: flex; justify-content: space-between; font-size: 0.73rem; color: #64748b; margin-bottom: 2px;">
         <span>ค่าลูกแบด</span>
         <span id="slipShuttleCost" style="font-variant-numeric: tabular-nums; font-weight: 600;">฿0.00</span>
+      </div>
+      <div id="slipShuttleDetailRow" style="display: flex; justify-content: flex-end; font-size: 0.65rem; color: #64748b; margin-top: -2px; margin-bottom: 3px;" hidden>
+        <span id="slipShuttleDetailText"></span>
       </div>
       <div style="display: flex; justify-content: space-between; font-size: 0.73rem; color: #64748b;">
         <span>จำนวนคนหาร</span>
@@ -2036,7 +2042,9 @@
               maxPlayers: Number(ev.maxPlayers) || 6,
               players: normalizePlayersList(ev.players),
               courtCost: ev.courtCost !== undefined && ev.courtCost !== null && ev.courtCost !== '' ? Number(ev.courtCost) : '',
-              shuttleCost: ev.shuttleCost !== undefined && ev.shuttleCost !== null && ev.shuttleCost !== '' ? Number(ev.shuttleCost) : ''
+              shuttleCost: ev.shuttleCost !== undefined && ev.shuttleCost !== null && ev.shuttleCost !== '' ? Number(ev.shuttleCost) : '',
+              shuttleUnitPrice: ev.shuttleUnitPrice !== undefined && ev.shuttleUnitPrice !== null && ev.shuttleUnitPrice !== '' ? Number(ev.shuttleUnitPrice) : '',
+              shuttleQty: ev.shuttleQty !== undefined && ev.shuttleQty !== null && ev.shuttleQty !== '' ? Number(ev.shuttleQty) : ''
             };
           })
           .sort((a, b) => a.createdAt - b.createdAt);
@@ -2094,7 +2102,9 @@
           maxPlayers: Number(ev.maxPlayers) || 6,
           players: serializePlayersMap(ev.players),
           courtCost: ev.courtCost === '' || ev.courtCost === null || ev.courtCost === undefined ? '' : Number(ev.courtCost),
-          shuttleCost: ev.shuttleCost === '' || ev.shuttleCost === null || ev.shuttleCost === undefined ? '' : Number(ev.shuttleCost)
+          shuttleCost: ev.shuttleCost === '' || ev.shuttleCost === null || ev.shuttleCost === undefined ? '' : Number(ev.shuttleCost),
+          shuttleUnitPrice: ev.shuttleUnitPrice === '' || ev.shuttleUnitPrice === null || ev.shuttleUnitPrice === undefined ? '' : Number(ev.shuttleUnitPrice),
+          shuttleQty: ev.shuttleQty === '' || ev.shuttleQty === null || ev.shuttleQty === undefined ? '' : Number(ev.shuttleQty)
         };
       }
 
@@ -2356,6 +2366,23 @@
         };
       }
 
+      // ข้อความรายละเอียดลูกแบด: จำนวนลูก x ราคาต่อลูก (ถ้าแอดมินกรอกไว้)
+      function buildShuttleDetailText(activeEvent) {
+        if (!activeEvent) return '';
+        const unit = Number(activeEvent.shuttleUnitPrice) || 0;
+        const qty = Number(activeEvent.shuttleQty) || 0;
+        if (qty > 0 && unit > 0) {
+          return `ใช้ ${formatPlainNumber(qty)} ลูก × ฿${formatPlainNumber(unit)}/ลูก`;
+        }
+        if (qty > 0) {
+          return `ใช้ ${formatPlainNumber(qty)} ลูก`;
+        }
+        if (unit > 0) {
+          return `฿${formatPlainNumber(unit)}/ลูก`;
+        }
+        return '';
+      }
+
       // Check if shuttlecock cost has been entered by admin
       function isShuttleCostConcluded(activeEvent) {
         return (
@@ -2411,6 +2438,8 @@
 
       const displayCourtCost = document.getElementById('displayCourtCost');
       const displayShuttleCost = document.getElementById('displayShuttleCost');
+      const displayShuttleDetailRow = document.getElementById('displayShuttleDetailRow');
+      const displayShuttleDetailText = document.getElementById('displayShuttleDetailText');
       const displayPlayerCount = document.getElementById('displayPlayerCount');
       const manualSummaryRow = document.getElementById('manualSummaryRow');
       const manualSummaryLabel = document.getElementById('manualSummaryLabel');
@@ -2464,6 +2493,8 @@
       const slipDate = document.getElementById('slipDate');
       const slipCourtCost = document.getElementById('slipCourtCost');
       const slipShuttleCost = document.getElementById('slipShuttleCost');
+      const slipShuttleDetailRow = document.getElementById('slipShuttleDetailRow');
+      const slipShuttleDetailText = document.getElementById('slipShuttleDetailText');
       const slipPlayerCount = document.getElementById('slipPlayerCount');
       const slipTotalCost = document.getElementById('slipTotalCost');
       const slipPlayersContainer = document.getElementById('slipPlayersContainer');
@@ -2525,6 +2556,9 @@
         slipDate.textContent = formatThaiDate(activeEvent.date, activeEvent.time);
         slipCourtCost.textContent = formatCurrency(split.courtCost);
         slipShuttleCost.textContent = formatCurrency(split.shuttleCost);
+        const slipShuttleDetail = buildShuttleDetailText(activeEvent);
+        slipShuttleDetailText.textContent = slipShuttleDetail;
+        slipShuttleDetailRow.hidden = !slipShuttleDetail;
         slipPlayerCount.textContent = `${mainPlayers.length} คน`;
         slipTotalCost.textContent = formatCurrency(split.totalCost);
         slipPerPerson.textContent = formatCurrency(split.autoPerPerson);
@@ -2684,6 +2718,9 @@
 
         displayCourtCost.textContent = formatCurrency(split.courtCost);
         displayShuttleCost.textContent = shuttleConcluded ? formatCurrency(split.shuttleCost) : 'รอสรุป';
+        const displayShuttleDetail = shuttleConcluded ? buildShuttleDetailText(activeEvent) : '';
+        displayShuttleDetailText.textContent = displayShuttleDetail;
+        displayShuttleDetailRow.hidden = !displayShuttleDetail;
         displayPlayerCount.textContent = `${Math.min(playerCount, Number(activeEvent.maxPlayers) || 6)} คน`;
         displayTotalCost.textContent = shuttleConcluded ? formatCurrency(split.totalCost) : 'รอสรุปค่าลูก';
 
@@ -3043,6 +3080,20 @@
         }
         if (document.activeElement !== shuttleCostInput) {
           shuttleCostInput.value = activeEvent.shuttleCost !== '' && activeEvent.shuttleCost !== null ? activeEvent.shuttleCost : '';
+        }
+        if (
+          document.activeElement !== shuttleUnitPriceInput &&
+          activeEvent.shuttleUnitPrice !== '' &&
+          activeEvent.shuttleUnitPrice !== null &&
+          activeEvent.shuttleUnitPrice !== undefined
+        ) {
+          shuttleUnitPriceInput.value = activeEvent.shuttleUnitPrice;
+        }
+        if (document.activeElement !== shuttleQtyInput) {
+          shuttleQtyInput.value =
+            activeEvent.shuttleQty !== '' && activeEvent.shuttleQty !== null && activeEvent.shuttleQty !== undefined
+              ? activeEvent.shuttleQty
+              : '';
         }
 
         if (!isAdmin && !shuttleConcluded) {
@@ -3890,8 +3941,24 @@
         expenseError.hidden = true;
         const nextCourt = rawCourt === '' ? '' : courtVal;
         const nextShuttle = rawShuttle === '' ? '' : shuttleVal;
+
+        const rawUnit = shuttleUnitPriceInput.value.trim();
+        const rawQty = shuttleQtyInput.value.trim();
+        const unitParsed = rawUnit === '' ? NaN : Number(rawUnit);
+        const qtyParsed = rawQty === '' ? NaN : Number(rawQty);
+        if ((rawUnit !== '' && (Number.isNaN(unitParsed) || unitParsed < 0)) ||
+            (rawQty !== '' && (Number.isNaN(qtyParsed) || qtyParsed < 0))) {
+          expenseError.textContent = 'กรุณากรอกราคาต่อลูกและจำนวนลูกเป็นตัวเลขตั้งแต่ 0 ขึ้นไป';
+          expenseError.hidden = false;
+          return;
+        }
+        const nextUnit = rawUnit === '' ? '' : unitParsed;
+        const nextQty = rawQty === '' ? '' : qtyParsed;
+
         activeEvent.courtCost = nextCourt;
         activeEvent.shuttleCost = nextShuttle;
+        activeEvent.shuttleUnitPrice = nextUnit;
+        activeEvent.shuttleQty = nextQty;
         saveState();
         render();
 
@@ -3900,7 +3967,9 @@
         expenseSyncTimer = setTimeout(() => {
           const updatePayload = {
             courtCost: nextCourt,
-            shuttleCost: nextShuttle
+            shuttleCost: nextShuttle,
+            shuttleUnitPrice: nextUnit,
+            shuttleQty: nextQty
           };
           fetch(FIREBASE_DATABASE_URL + '/' + DB_EVENTS_PATH + '/' + encodeURIComponent(targetEventId) + '.json', {
             method: 'PATCH',
